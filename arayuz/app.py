@@ -9,7 +9,7 @@
 Dosya yolları bu dosyanın konumundan hesaplandığı için komut başka bir
 klasörden çalıştırılsa da doğru dosyalar bulunur.
 """
-
+import requests
 import json
 import os
 import sys
@@ -18,6 +18,32 @@ from pathlib import Path
 import joblib
 import pandas as pd
 import streamlit as st
+
+API_URL = "http://127.0.0.1:8000"
+
+
+def api_tahmin_al(girdi):
+    try:
+        response = requests.post(
+            f"{API_URL}/predict",
+            json=girdi,
+            timeout=10
+        )
+
+        if response.status_code == 422:
+            st.error(
+                f"Girdi doğrulama hatası: {response.json()['detail']}"
+            )
+            st.stop()
+
+        response.raise_for_status()
+
+        return response.json()
+
+    except requests.exceptions.RequestException as hata:
+        st.error(f"API bağlantı hatası: {hata}")
+        st.stop()
+
 
 # Klasör yolları: bu dosya arayuz/ içinde, kök klasör bir üstte
 ARAYUZ_KLASORU = Path(__file__).resolve().parent
@@ -479,7 +505,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-model = model_yukle()
+
 ayar = varsayilanlar_yukle()
 tipik = ayar["tipik_ev"]
 yuzde = f"{ayar['test_r2'] * 100:.1f}".replace(".", ",")
@@ -589,14 +615,20 @@ with sekme_degerleme:
         if kat1 == 0:
             st.warning("Zemin kat alanı 0 olamaz.")
         else:
-            fiyat = float(model.predict(ev_satiri_olustur(tipik, girdi))[0])
-            hata = ayar["test_mae"]
-            p90 = ayar["test_p90"]
-            alt_sinir = max(fiyat - p90, 0)
-            ust_sinir = fiyat + p90
-            yasam_m2 = (kat1 + kat2) * FT2_M2
+            sonuc = api_tahmin_al(girdi)
+
+            fiyat = sonuc["tahmini_fiyat"]
+            hata = sonuc["mae"]
+            p90 = sonuc["p90"]
+
+            alt_sinir = sonuc["alt_sinir"]
+            ust_sinir = sonuc["ust_sinir"]
+
+            yasam_m2 = sonuc["yasam_alani_m2"]
+
             toplam_m2 = (kat1 + kat2 + bodrum) * FT2_M2
-            birim_fiyat = fiyat / yasam_m2
+
+            birim_fiyat = sonuc["metrekare_fiyati"]
             segment_adi, segment_oran, segment_renk = segment_belirle(fiyat)
 
             st.markdown(
