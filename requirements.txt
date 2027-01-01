@@ -9,3 +9,6 @@ joblib==1.6.0
 streamlit==1.67.0
 matplotlib==3.11.2
 seaborn==0.13.2
+fastapi==0.170.9
+uvicorn==0.58.0
+requests==2.34.2

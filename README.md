@@ -23,9 +23,9 @@ Veri %80 eğitim (1.164 ev), %20 test (292 ev) olarak ayrıldı. Modeller eğiti
 | Model | Çapraz doğrulama hatası (log ölçeğinde) | Test ortalama mutlak hata | Test belirleme katsayısı (R kare) | Eğitim süresi |
 |---|---|---|---|---|
 | **Ridge regresyonu (alpha = 20)** | **0,1124** | **14.028 $** | **0,925** | **0,06 sn** |
-| Gradient Boosting | 0,1203 | 13.947 $ | 0,920 | 1,91 sn |
-| Doğrusal regresyon | 0,1298 | 14.931 $ | 0,916 | 0,08 sn |
-| Random Forest | 0,1326 | 16.285 $ | 0,889 | 1,36 sn |
+| Gradient Boosting | 0,1203 | 13.947 $ | 0,920 | 1,42 sn |
+| Doğrusal regresyon | 0,1298 | 14.931 $ | 0,916 | 0,09 sn |
+| Random Forest | 0,1326 | 16.285 $ | 0,889 | 0,77 sn |
 
 - Belirleme katsayısı (R kare), fiyatlardaki değişkenliğin ne kadarını modelin açıkladığını gösterir; 1'e ne kadar yakınsa o kadar iyidir.
 - Ridge regresyonu hem en düşük çapraz doğrulama hatasına hem de en kısa eğitim süresine sahip olduğu için seçildi. Gradient Boosting'in test hatası biraz daha düşük, ama seçim test kümesine bakılarak yapılmadı.
@@ -45,7 +45,7 @@ Kaydedilen model (`modeller/nihai_model.pkl`), seçimden sonra 1.456 evin tamam�
 | 6 | Çapraz doğrulama ve hiperparametre optimizasyonu | `defterler/hafta6_optimizasyon_cv.ipynb` |
 | 7 | Nihai model seçimi, hata analizi, modelin kaydedilmesi | `defterler/hafta7_nihai_model.ipynb` |
 | 8 | Streamlit web arayüzü | `arayuz/app.py` |
-| 9 | Modelin bir API (uygulama programlama arayüzü) olarak sunulması | planlanıyor |
+| 9 | Modelin bir API (uygulama programlama arayüzü) olarak sunulması | `api/main.py` |
 
 ## Dizin yapısı
 
@@ -58,6 +58,7 @@ Kaydedilen model (`modeller/nihai_model.pkl`), seçimden sonra 1.456 evin tamam�
 │   └── konut_model.py        ortak veri temizliği ve işlem hattı
 ├── modeller/
 │   └── nihai_model.pkl       kaydedilmiş nihai model
+├── api/                      tahmin servisi (FastAPI)
 ├── arayuz/                   Streamlit arayüzü ve ekran görüntüsü
 └── gorseller/                defterlerin ürettiği grafikler (hafta3/ … hafta7/)
 ```
@@ -93,12 +94,22 @@ Colab defteri tek başına açtığı için önce deponun indirilmesi gerekir. D
 
 ### Web arayüzü
 
-Deponun kök klasöründe:
+Arayüz tahminleri ayrı çalışan bir servisten alır. Bu yüzden iki terminal gerekir; ikisinde de deponun kök klasöründe olun.
+
+1. terminalde önce tahmin servisini başlatın ve açık bırakın:
+
+```
+python -m uvicorn api.main:app --port 8000
+```
+
+2. terminalde arayüzü başlatın:
 
 ```
 python arayuz/arayuz_varsayilanlar_olustur.py   # yalnızca ilk seferde
 streamlit run arayuz/app.py
 ```
+
+Servis kapalıysa arayüz bağlantı hatası gösterir. Servisin otomatik oluşturulan belgesi, servis açıkken http://127.0.0.1:8000/docs adresindedir.
 
 Tarayıcıda açılan sayfada evin özellikleri girilir; arayüz tahmini fiyatı, %90 olasılıkla gerçek fiyatın düşeceği aralığı ve modelin nasıl seçildiğini gösteren grafikleri gösterir.
 
