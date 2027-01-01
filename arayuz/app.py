@@ -4,19 +4,22 @@
 
     pip install -r requirements.txt
     python arayuz/arayuz_varsayilanlar_olustur.py   # sadece ilk seferde
-    streamlit run arayuz/app.py
 
-Dosya yolları bu dosyanın konumundan hesaplandığı için komut başka bir
+    1. terminal (önce tahmin servisi başlatılmalı, açık kalmalı):
+        python -m uvicorn api.main:app --port 8000
+
+    2. terminal:
+        streamlit run arayuz/app.py
+
+Arayüz tahminleri bu servisten alır; servis kapalıysa bağlantı hatası gösterir.
+
+Dosya yolları bu dosyanın konumundan hesaplandığı için arayüz komutu başka bir
 klasörden çalıştırılsa da doğru dosyalar bulunur.
 """
 import requests
 import json
-import os
-import sys
 from pathlib import Path
 
-import joblib
-import pandas as pd
 import streamlit as st
 
 API_URL = "http://127.0.0.1:8000"
@@ -48,13 +51,9 @@ def api_tahmin_al(girdi):
 # Klasör yolları: bu dosya arayuz/ içinde, kök klasör bir üstte
 ARAYUZ_KLASORU = Path(__file__).resolve().parent
 KOK = ARAYUZ_KLASORU.parent
-sys.path.insert(0, str(KOK / "kaynak"))  # kaydedilen model "konut_model" modülünü arar
 
-MODEL_YOLU = KOK / "modeller" / "nihai_model.pkl"
 VARSAYILAN_YOLU = ARAYUZ_KLASORU / "arayuz_varsayilanlar.json"
 GORSEL = KOK / "gorseller"
-
-import konut_model  # noqa: E402,F401  (kaydedilen model bu dosyadaki fonksiyonları kullanır)
 
 FT2_M2 = 0.092903  # 1 square foot = 0.0929 metrekare
 
@@ -85,19 +84,6 @@ ICGORU_GRAFIKLERI = [
 ]
 
 
-@st.cache_resource
-def model_yukle():
-    try:
-        return joblib.load(MODEL_YOLU)
-    except Exception as hata:  # çoğunlukla scikit-learn sürüm farkı
-        st.error(
-            "Model dosyası açılamadı. Büyük olasılıkla model başka bir scikit-learn sürümüyle kaydedildi. "
-            "Çözüm: defterler/hafta7_nihai_model.ipynb dosyasını bu bilgisayarda baştan sona çalıştırın; "
-            "modeller/nihai_model.pkl yeniden oluşur. Ardından bu sayfayı yenileyin.\n\n"
-            f"Teknik ayrıntı: {hata}")
-        st.stop()
-
-
 @st.cache_data
 def varsayilanlar_yukle():
     if not VARSAYILAN_YOLU.exists():
@@ -118,56 +104,6 @@ def alan_girisi(etiket, varsayilan, ust_sinir, anahtar):
         unsafe_allow_html=True,
     )
     return deger
-
-
-def ev_satiri_olustur(tipik, girdi):
-    """Tipik evi alır, formdaki değerleri üzerine yazar ve birbirine bağlı
-    sütunları tutarlı hale getirir (örneğin garaj yoksa garaj kalitesi de 'yok')."""
-    ev = dict(tipik)
-    ev.update({
-        "Neighborhood": girdi["mahalle"],
-        "OverallQual": girdi["kalite"],
-        "OverallCond": girdi["durum"],
-        "ExterQual": girdi["dis_kalite"],
-        "KitchenQual": girdi["mutfak"],
-        "YearBuilt": girdi["yapim"],
-        "YearRemodAdd": max(girdi["yenileme"], girdi["yapim"]),
-        "YrSold": girdi["satis_yili"],
-        "1stFlrSF": girdi["kat1"],
-        "2ndFlrSF": girdi["kat2"],
-        "GrLivArea": girdi["kat1"] + girdi["kat2"] + ev.get("LowQualFinSF", 0),
-        "FullBath": girdi["tam_banyo"],
-        "HalfBath": girdi["yarim_banyo"],
-        "GarageCars": girdi["garaj"],
-        "Fireplaces": girdi["somine"],
-    })
-
-    # Bodrum: toplam alan değişince bitmiş/bitmemiş kısımlar aynı oranla ölçeklenir
-    bodrum = girdi["bodrum"]
-    if bodrum == 0:
-        ev.update({"TotalBsmtSF": 0, "BsmtFinSF1": 0, "BsmtFinSF2": 0, "BsmtUnfSF": 0,
-                   "BsmtFullBath": 0, "BsmtHalfBath": 0})
-        for s in ["BsmtQual", "BsmtCond", "BsmtExposure", "BsmtFinType1", "BsmtFinType2"]:
-            ev[s] = "None"
-    else:
-        oran = bodrum / tipik["TotalBsmtSF"]
-        ev["TotalBsmtSF"] = bodrum
-        for s in ["BsmtFinSF1", "BsmtFinSF2", "BsmtUnfSF"]:
-            ev[s] = tipik[s] * oran
-
-    # Garaj yoksa garaj özellikleri "yok"
-    if girdi["garaj"] == 0:
-        ev["GarageArea"] = 0
-        for s in ["GarageType", "GarageFinish", "GarageQual", "GarageCond"]:
-            ev[s] = "None"
-
-    # Şömine varsa kalitesi "yok" kalamaz
-    if girdi["somine"] == 0:
-        ev["FireplaceQu"] = "None"
-    elif ev["FireplaceQu"] == "None":
-        ev["FireplaceQu"] = "TA"
-
-    return pd.DataFrame([ev])
 
 
 def segment_belirle(fiyat):

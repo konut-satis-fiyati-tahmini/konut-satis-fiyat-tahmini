@@ -10,7 +10,7 @@ KOK = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(KOK / "kaynak"))
 
-import konut_model
+import konut_model  # noqa: E402,F401  (kaydedilen model bu modüldeki fonksiyonları kullanır)
 
 MODEL_YOLU = KOK / "modeller" / "nihai_model.pkl"
 
